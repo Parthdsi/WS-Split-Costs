@@ -6,7 +6,7 @@ import { colors, fontSize } from './utils/theme';
 
 import TransactionsScreen from './screens/TransactionsScreen';
 import TransactionDetailScreen from './screens/TransactionDetailScreen';
-import ItemsScreen from './screens/ItemsScreen';
+import ChatScreen from './screens/ChatScreen';
 import SummaryScreen from './screens/SummaryScreen';
 
 export type RootStackParamList = {
@@ -14,11 +14,10 @@ export type RootStackParamList = {
   TransactionDetail: {
     transaction: Transaction;
   };
-  Items: {
-    receipt: ParsedReceipt;
-    imageUri: string;
-    transactionAmount?: number;
-    merchantName?: string;
+  Chat: {
+    ocrText: string;
+    transactionAmount: number;
+    merchantName: string;
   };
   Summary: {
     receipt: ParsedReceipt;
@@ -59,6 +58,7 @@ export default function Navigation() {
           contentStyle: {
             backgroundColor: colors.background,
           },
+          animation: 'slide_from_right',
         }}
       >
         <Stack.Screen
@@ -73,14 +73,16 @@ export default function Navigation() {
             title: '',
             headerBackTitle: 'Back',
             headerTransparent: true,
+            animation: 'slide_from_right',
           }}
         />
         <Stack.Screen
-          name="Items"
-          component={ItemsScreen}
+          name="Chat"
+          component={ChatScreen}
           options={{
-            title: 'Assign Items',
+            title: 'Split',
             headerBackTitle: 'Back',
+            animation: 'slide_from_bottom',
           }}
         />
         <Stack.Screen
@@ -89,6 +91,7 @@ export default function Navigation() {
           options={{
             title: 'Summary',
             headerBackTitle: 'Back',
+            animation: 'fade_from_bottom',
           }}
         />
       </Stack.Navigator>

@@ -16,8 +16,10 @@
       "supportsTablet": false,
       "infoPlist": {
         "NSCameraUsageDescription": "Split needs camera access to take photos of receipts.",
-        "NSPhotoLibraryUsageDescription": "Split needs photo library access to upload receipt images."
-      }
+        "NSPhotoLibraryUsageDescription": "Split needs photo library access to upload receipt images.",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "bundleIdentifier": "com.parthdsi.WSSplit"
     },
     "android": {
       "adaptiveIcon": {
@@ -25,7 +27,10 @@
         "backgroundColor": "#0A0A0A"
       },
       "edgeToEdgeEnabled": true,
-      "permissions": ["android.permission.CAMERA"]
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -38,6 +43,11 @@
           "cameraPermission": "Split needs access to your camera to photograph receipts."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "f706a089-d69c-41c0-b8ae-4dd938c6b1a4"
+      }
+    }
   }
 }

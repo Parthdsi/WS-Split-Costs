@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,9 @@ import {
   ScrollView,
   Linking,
   Alert,
+  TextInput,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp } from '@react-navigation/native';
 import { RootStackParamList } from '../navigation';
@@ -20,15 +22,54 @@ type Props = {
   route: RouteProp<RootStackParamList, 'Summary'>;
 };
 
+const HISTORY_KEY = 'split_history';
+
 export default function SummaryScreen({ navigation, route }: Props) {
   const { receipt, people } = route.params;
+  const [tip, setTip] = useState(receipt.tip);
+  const [editingTip, setEditingTip] = useState(false);
+  const [tipInput, setTipInput] = useState(String(receipt.tip));
 
   const splits = useMemo(
-    () => calculateSplits(receipt.items, people, receipt.subtotal, receipt.tax, receipt.tip),
-    [receipt, people]
+    () => calculateSplits(receipt.items, people, receipt.subtotal, receipt.tax, tip),
+    [receipt, people, tip]
   );
 
   const grandTotal = splits.reduce((sum, s) => sum + s.total, 0);
+
+  const selfWords = ['me', 'myself', 'i', 'mine', 'my', 'self'];
+  const isSelf = (name: string) =>
+    selfWords.includes(name.toLowerCase().trim());
+
+  useEffect(() => {
+    saveToHistory();
+  }, []);
+
+  const saveToHistory = async () => {
+    try {
+      const raw = await AsyncStorage.getItem(HISTORY_KEY);
+      const history = raw ? JSON.parse(raw) : [];
+      const entry = {
+        id: `split-${Date.now()}`,
+        date: new Date().toISOString(),
+        restaurantName: receipt.restaurantName,
+        total: receipt.total,
+        people: people.map((p) => p.name),
+        splits: splits.map((s) => ({ name: s.person.name, total: s.total })),
+      };
+      history.unshift(entry);
+      if (history.length > 20) history.pop();
+      await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    } catch (e) {
+      console.error('Failed to save history:', e);
+    }
+  };
+
+  const saveTip = () => {
+    const val = parseFloat(tipInput) || 0;
+    setTip(val);
+    setEditingTip(false);
+  };
 
   const requestViaWealthsimple = (summary: PersonSummary) => {
     const amount = summary.total.toFixed(2);
@@ -84,12 +125,18 @@ export default function SummaryScreen({ navigation, route }: Props) {
           </View>
         </View>
 
-        <TouchableOpacity
-          style={styles.wsButton}
-          onPress={() => requestViaWealthsimple(summary)}
-        >
-          <Text style={styles.wsButtonText}>Request via Wealthsimple</Text>
-        </TouchableOpacity>
+        {isSelf(summary.person.name) ? (
+          <View style={styles.selfBadge}>
+            <Text style={styles.selfBadgeText}>Your share</Text>
+          </View>
+        ) : (
+          <TouchableOpacity
+            style={styles.wsButton}
+            onPress={() => requestViaWealthsimple(summary)}
+          >
+            <Text style={styles.wsButtonText}>Request via Wealthsimple</Text>
+          </TouchableOpacity>
+        )}
       </View>
     );
   };
@@ -106,6 +153,27 @@ export default function SummaryScreen({ navigation, route }: Props) {
           <Text style={styles.grandTotalSub}>
             among {splits.filter((s) => s.total > 0).length} people
           </Text>
+
+          <View style={styles.tipRow}>
+            <TouchableOpacity onPress={() => { setEditingTip(true); setTipInput(String(tip)); }}>
+              <Text style={styles.tipLabel}>Tip: {editingTip ? '' : formatCurrency(tip)} {!editingTip && '✎'}</Text>
+            </TouchableOpacity>
+            {editingTip && (
+              <View style={styles.tipEditRow}>
+                <Text style={styles.tipDollar}>$</Text>
+                <TextInput
+                  style={styles.tipInput}
+                  value={tipInput}
+                  onChangeText={setTipInput}
+                  keyboardType="decimal-pad"
+                  autoFocus
+                  onBlur={saveTip}
+                  onSubmitEditing={saveTip}
+                  returnKeyType="done"
+                />
+              </View>
+            )}
+          </View>
         </View>
 
         {splits.map(renderPersonCard)}
@@ -148,8 +216,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     alignItems: 'center',
     marginBottom: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   grandTotalLabel: {
     fontSize: fontSize.sm,
@@ -168,13 +234,42 @@ const styles = StyleSheet.create({
     color: colors.textTertiary,
     marginTop: spacing.xs,
   },
+  tipRow: {
+    marginTop: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  tipLabel: {
+    fontSize: fontSize.sm,
+    color: colors.accent,
+    fontWeight: '600',
+  },
+  tipEditRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  tipDollar: {
+    color: colors.textSecondary,
+    fontSize: fontSize.md,
+    marginRight: 2,
+  },
+  tipInput: {
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: borderRadius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    color: colors.textPrimary,
+    fontSize: fontSize.md,
+    fontWeight: '500',
+    minWidth: 70,
+    textAlign: 'right',
+  },
   personCard: {
     backgroundColor: colors.surface,
     borderRadius: borderRadius.md,
     padding: spacing.md,
     marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
     borderLeftWidth: 3,
   },
   personHeader: {
@@ -257,14 +352,23 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     fontWeight: '700',
   },
+  selfBadge: {
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: borderRadius.md,
+    paddingVertical: spacing.sm + 2,
+    alignItems: 'center',
+  },
+  selfBadgeText: {
+    color: colors.textTertiary,
+    fontSize: fontSize.sm,
+    fontWeight: '600',
+  },
   startOverBtn: {
     backgroundColor: colors.surface,
     borderRadius: borderRadius.md,
     paddingVertical: spacing.md,
     alignItems: 'center',
     marginTop: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   startOverText: {
     color: colors.textSecondary,

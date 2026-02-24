@@ -16,7 +16,7 @@ import { RootStackParamList } from '../navigation';
 import { colors, spacing, fontSize, borderRadius } from '../utils/theme';
 import { formatCurrency } from '../utils/calculations';
 import { formatTransactionDate } from '../data/transactions';
-import { parseReceipt } from '../services/gemini';
+import { extractReceiptText } from '../services/ocr';
 
 type Props = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'TransactionDetail'>;
@@ -59,19 +59,18 @@ export default function TransactionDetailScreen({ navigation, route }: Props) {
   const processImage = async (uri: string) => {
     setLoading(true);
     try {
-      const receipt = await parseReceipt(uri);
-      console.log('=== PARSED RECEIPT ===');
-      console.log(JSON.stringify(receipt, null, 2));
-      console.log('======================');
-      navigation.navigate('Items', {
-        receipt,
-        imageUri: uri,
+      const ocrText = await extractReceiptText(uri);
+      console.log('=== OCR TEXT ===');
+      console.log(ocrText);
+      console.log('================');
+      navigation.navigate('Chat', {
+        ocrText,
         transactionAmount: transaction.amount,
         merchantName: transaction.merchant,
       });
     } catch (error: any) {
-      console.error('Parse error:', error);
-      Alert.alert('Error', error.message || 'Failed to parse receipt.');
+      console.error('OCR error:', error);
+      Alert.alert('Error', error.message || 'Failed to read receipt text.');
     } finally {
       setLoading(false);
     }
@@ -130,7 +129,7 @@ export default function TransactionDetailScreen({ navigation, route }: Props) {
           {loading ? (
             <View style={styles.loadingRow}>
               <ActivityIndicator color="#FFFFFF" size="small" />
-              <Text style={styles.splitBtnText}>  Analyzing receipt...</Text>
+              <Text style={styles.splitBtnText}>  Reading receipt...</Text>
             </View>
           ) : (
             <Text style={styles.splitBtnText}>Split with others</Text>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,8 @@ import {
   ScrollView,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useFocusEffect } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation';
 import { colors, spacing, fontSize, borderRadius } from '../utils/theme';
@@ -18,8 +20,35 @@ type Props = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Transactions'>;
 };
 
+interface SplitHistoryEntry {
+  id: string;
+  date: string;
+  restaurantName: string;
+  total: number;
+  people: string[];
+  splits: { name: string; total: number }[];
+}
+
+const HISTORY_KEY = 'split_history';
+
 export default function TransactionsScreen({ navigation }: Props) {
   const grouped = groupByDate(transactions);
+  const [history, setHistory] = useState<SplitHistoryEntry[]>([]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadHistory();
+    }, [])
+  );
+
+  const loadHistory = async () => {
+    try {
+      const raw = await AsyncStorage.getItem(HISTORY_KEY);
+      if (raw) setHistory(JSON.parse(raw));
+    } catch (e) {
+      console.error('Failed to load history:', e);
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -36,6 +65,26 @@ export default function TransactionsScreen({ navigation }: Props) {
           <ActionButton label="Request" icon="↓" />
           <ActionButton label="Convert" icon="⇄" />
         </View>
+
+        {history.length > 0 && (
+          <View style={styles.historySection}>
+            <Text style={styles.sectionTitle}>Recent Splits</Text>
+            {history.slice(0, 5).map((entry) => (
+              <View key={entry.id} style={styles.historyCard}>
+                <View style={styles.historyHeader}>
+                  <Text style={styles.historyName}>{entry.restaurantName}</Text>
+                  <Text style={styles.historyTotal}>{formatCurrency(entry.total)}</Text>
+                </View>
+                <Text style={styles.historyPeople}>
+                  {entry.splits.map((s) => `${s.name}: ${formatCurrency(s.total)}`).join('  ·  ')}
+                </Text>
+                <Text style={styles.historyDate}>
+                  {new Date(entry.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
 
         <View style={styles.transactionsSection}>
           <Text style={styles.sectionTitle}>Transactions</Text>
@@ -154,6 +203,41 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xs,
     color: colors.textSecondary,
     fontWeight: '500',
+  },
+  historySection: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+  },
+  historyCard: {
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  historyHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
+  historyName: {
+    fontSize: fontSize.md,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  historyTotal: {
+    fontSize: fontSize.md,
+    fontWeight: '600',
+    color: colors.accent,
+  },
+  historyPeople: {
+    fontSize: fontSize.sm,
+    color: colors.textSecondary,
+    marginBottom: spacing.xs,
+  },
+  historyDate: {
+    fontSize: fontSize.xs,
+    color: colors.textTertiary,
   },
   transactionsSection: {
     paddingHorizontal: spacing.lg,
