@@ -9,6 +9,8 @@ import {
   Alert,
   TextInput,
 } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp } from '@react-navigation/native';
@@ -36,6 +38,7 @@ export default function SummaryScreen({ navigation, route }: Props) {
   );
 
   const grandTotal = splits.reduce((sum, s) => sum + s.total, 0);
+  const activeSplits = splits.filter((s) => s.total > 0);
 
   const selfWords = ['me', 'myself', 'i', 'mine', 'my', 'self'];
   const isSelf = (name: string) =>
@@ -73,11 +76,8 @@ export default function SummaryScreen({ navigation, route }: Props) {
 
   const requestViaWealthsimple = (summary: PersonSummary) => {
     const amount = summary.total.toFixed(2);
-    const note = encodeURIComponent(
-      `Split from ${receipt.restaurantName}`
-    );
+    const note = encodeURIComponent(`Split from ${receipt.restaurantName}`);
     const url = `https://wealthsimple.com/app/send?amount=${amount}&note=${note}`;
-
     Linking.openURL(url).catch(() => {
       Alert.alert('Error', 'Could not open Wealthsimple. Make sure the app is installed.');
     });
@@ -85,82 +85,101 @@ export default function SummaryScreen({ navigation, route }: Props) {
 
   const renderPersonCard = (summary: PersonSummary) => {
     if (summary.total === 0) return null;
+    const self = isSelf(summary.person.name);
 
     return (
-      <View
-        key={summary.person.id}
-        style={[styles.personCard, { borderLeftColor: summary.person.color }]}
-      >
-        <View style={styles.personHeader}>
-          <View style={styles.personNameRow}>
-            <View style={[styles.personDot, { backgroundColor: summary.person.color }]} />
-            <Text style={styles.personName}>{summary.person.name}</Text>
-          </View>
-          <Text style={[styles.personTotal, { color: summary.person.color }]}>
-            {formatCurrency(summary.total)}
-          </Text>
-        </View>
-
-        <View style={styles.itemsList}>
-          {summary.items.map((item, idx) => (
-            <View key={idx} style={styles.itemRow}>
-              <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
-              <Text style={styles.itemShare}>{formatCurrency(item.share)}</Text>
+      <View key={summary.person.id} style={styles.personCard}>
+        <View style={styles.personCardInner}>
+          {/* Name + total */}
+          <View style={styles.personHeader}>
+            <View style={styles.personNameRow}>
+              <View style={styles.personAvatar}>
+                <Text style={styles.personAvatarText}>
+                  {summary.person.name.charAt(0).toUpperCase()}
+                </Text>
+              </View>
+              <View>
+                <Text style={styles.personName}>{summary.person.name}</Text>
+                {self && (
+                  <Text style={styles.youLabel}>You</Text>
+                )}
+              </View>
             </View>
-          ))}
-        </View>
+            <Text style={styles.personTotal}>
+              {formatCurrency(summary.total)}
+            </Text>
+          </View>
 
-        <View style={styles.breakdownRow}>
-          <View style={styles.breakdownItem}>
-            <Text style={styles.breakdownLabel}>Items</Text>
-            <Text style={styles.breakdownValue}>{formatCurrency(summary.itemsSubtotal)}</Text>
+          {/* Items */}
+          <View style={styles.itemsList}>
+            {summary.items.map((item, idx) => (
+              <View key={idx} style={styles.itemRow}>
+                <Text style={styles.itemDot}>·</Text>
+                <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
+                <Text style={styles.itemShare}>{formatCurrency(item.share)}</Text>
+              </View>
+            ))}
           </View>
-          <View style={styles.breakdownItem}>
-            <Text style={styles.breakdownLabel}>Tax</Text>
-            <Text style={styles.breakdownValue}>{formatCurrency(summary.taxShare)}</Text>
-          </View>
-          <View style={styles.breakdownItem}>
-            <Text style={styles.breakdownLabel}>Tip</Text>
-            <Text style={styles.breakdownValue}>{formatCurrency(summary.tipShare)}</Text>
-          </View>
-        </View>
 
-        {isSelf(summary.person.name) ? (
-          <View style={styles.selfBadge}>
-            <Text style={styles.selfBadgeText}>Your share</Text>
+          {/* Tax / Tip breakdown */}
+          <View style={styles.breakdownRow}>
+            <View style={styles.breakdownItem}>
+              <Text style={styles.breakdownLabel}>Subtotal</Text>
+              <Text style={styles.breakdownValue}>{formatCurrency(summary.itemsSubtotal)}</Text>
+            </View>
+            <View style={styles.breakdownDivider} />
+            <View style={styles.breakdownItem}>
+              <Text style={styles.breakdownLabel}>Tax</Text>
+              <Text style={styles.breakdownValue}>{formatCurrency(summary.taxShare)}</Text>
+            </View>
+            <View style={styles.breakdownDivider} />
+            <View style={styles.breakdownItem}>
+              <Text style={styles.breakdownLabel}>Tip</Text>
+              <Text style={styles.breakdownValue}>{formatCurrency(summary.tipShare)}</Text>
+            </View>
           </View>
-        ) : (
-          <TouchableOpacity
-            style={styles.wsButton}
-            onPress={() => requestViaWealthsimple(summary)}
-          >
-            <Text style={styles.wsButtonText}>Request via Wealthsimple</Text>
-          </TouchableOpacity>
-        )}
+
+          {/* Action */}
+          {self ? (
+            <View style={styles.selfBadge}>
+              <Ionicons name="checkmark-circle" size={15} color={colors.accent} />
+              <Text style={styles.selfBadgeText}>Your share</Text>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={styles.wsButton}
+              onPress={() => requestViaWealthsimple(summary)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.wsButtonText}>Request via Wealthsimple</Text>
+              <Ionicons name="arrow-forward" size={15} color={colors.success} />
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
     );
   };
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <Text style={styles.title}>Split Summary</Text>
-        <Text style={styles.restaurantName}>{receipt.restaurantName}</Text>
+      <StatusBar style="dark" />
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
 
-        <View style={styles.grandTotalCard}>
-          <Text style={styles.grandTotalLabel}>Total Split</Text>
-          <Text style={styles.grandTotalValue}>{formatCurrency(grandTotal)}</Text>
-          <Text style={styles.grandTotalSub}>
-            among {splits.filter((s) => s.total > 0).length} people
-          </Text>
+        {/* Hero total */}
+        <View style={styles.heroSection}>
+          <Text style={styles.heroRestaurant}>{receipt.restaurantName}</Text>
+          <Text style={styles.heroTotal}>{formatCurrency(grandTotal)}</Text>
+          <Text style={styles.heroSub}>split among {activeSplits.length} {activeSplits.length === 1 ? 'person' : 'people'}</Text>
 
-          <View style={styles.tipRow}>
-            <TouchableOpacity onPress={() => { setEditingTip(true); setTipInput(String(tip)); }}>
-              <Text style={styles.tipLabel}>Tip: {editingTip ? '' : formatCurrency(tip)} {!editingTip && '✎'}</Text>
-            </TouchableOpacity>
-            {editingTip && (
+          {/* Tip editor */}
+          <TouchableOpacity
+            style={styles.tipPill}
+            onPress={() => { setEditingTip(true); setTipInput(String(tip)); }}
+            activeOpacity={0.7}
+          >
+            {editingTip ? (
               <View style={styles.tipEditRow}>
-                <Text style={styles.tipDollar}>$</Text>
+                <Text style={styles.tipEditLabel}>Tip  $</Text>
                 <TextInput
                   style={styles.tipInput}
                   value={tipInput}
@@ -170,12 +189,38 @@ export default function SummaryScreen({ navigation, route }: Props) {
                   onBlur={saveTip}
                   onSubmitEditing={saveTip}
                   returnKeyType="done"
+                  selectTextOnFocus
                 />
               </View>
+            ) : (
+              <View style={styles.tipPillInner}>
+                <Ionicons name="pencil-outline" size={12} color={colors.accent} />
+                <Text style={styles.tipPillText}>Tip · {formatCurrency(tip)}</Text>
+              </View>
             )}
+          </TouchableOpacity>
+        </View>
+
+        {/* Receipt totals row */}
+        <View style={styles.totalsRow}>
+          <View style={styles.totalItem}>
+            <Text style={styles.totalItemLabel}>Subtotal</Text>
+            <Text style={styles.totalItemValue}>{formatCurrency(receipt.subtotal)}</Text>
+          </View>
+          <View style={styles.totalItemDivider} />
+          <View style={styles.totalItem}>
+            <Text style={styles.totalItemLabel}>Tax</Text>
+            <Text style={styles.totalItemValue}>{formatCurrency(receipt.tax)}</Text>
+          </View>
+          <View style={styles.totalItemDivider} />
+          <View style={styles.totalItem}>
+            <Text style={styles.totalItemLabel}>Tip</Text>
+            <Text style={styles.totalItemValue}>{formatCurrency(tip)}</Text>
           </View>
         </View>
 
+        {/* Person cards */}
+        <Text style={styles.sectionLabel}>BREAKDOWN</Text>
         {splits.map(renderPersonCard)}
 
         <TouchableOpacity
@@ -195,52 +240,54 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   scrollContent: {
-    padding: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xxl,
+    paddingBottom: spacing.xxl + spacing.lg,
   },
-  title: {
-    fontSize: fontSize.xxl,
-    fontWeight: '700',
-    color: colors.textPrimary,
-    marginBottom: spacing.xs,
-  },
-  restaurantName: {
-    fontSize: fontSize.md,
-    color: colors.textSecondary,
-    marginBottom: spacing.lg,
-  },
-  grandTotalCard: {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.lg,
-    padding: spacing.lg,
+
+  // Hero
+  heroSection: {
     alignItems: 'center',
-    marginBottom: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.lg,
   },
-  grandTotalLabel: {
+  heroRestaurant: {
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
+    fontWeight: '600',
+    color: colors.textTertiary,
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 0.8,
     marginBottom: spacing.xs,
   },
-  grandTotalValue: {
-    fontSize: fontSize.hero,
+  heroTotal: {
+    fontSize: 52,
     fontWeight: '700',
     color: colors.textPrimary,
+    letterSpacing: -2,
   },
-  grandTotalSub: {
+  heroSub: {
     fontSize: fontSize.sm,
     color: colors.textTertiary,
     marginTop: spacing.xs,
+    marginBottom: spacing.md,
   },
-  tipRow: {
-    marginTop: spacing.md,
+
+  // Tip pill
+  tipPill: {
+    borderWidth: 1,
+    borderColor: colors.accentDim,
+    backgroundColor: '#F0FAF5',
+    borderRadius: borderRadius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    minWidth: 120,
+    alignItems: 'center',
+  },
+  tipPillInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
-  tipLabel: {
+  tipPillText: {
     fontSize: fontSize.sm,
     color: colors.accent,
     fontWeight: '600',
@@ -249,28 +296,72 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  tipDollar: {
-    color: colors.textSecondary,
-    fontSize: fontSize.md,
-    marginRight: 2,
+  tipEditLabel: {
+    fontSize: fontSize.sm,
+    color: colors.accent,
+    fontWeight: '600',
   },
   tipInput: {
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: borderRadius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    color: colors.textPrimary,
-    fontSize: fontSize.md,
-    fontWeight: '500',
-    minWidth: 70,
-    textAlign: 'right',
+    fontSize: fontSize.sm,
+    fontWeight: '600',
+    color: colors.accent,
+    minWidth: 50,
+    padding: 0,
   },
-  personCard: {
+
+  // Totals row
+  totalsRow: {
+    flexDirection: 'row',
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.xl,
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
+    borderRadius: borderRadius.lg,
+    paddingVertical: spacing.md,
+  },
+  totalItem: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  totalItemLabel: {
+    fontSize: fontSize.xs,
+    color: colors.textTertiary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  totalItemValue: {
+    fontSize: fontSize.md,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  totalItemDivider: {
+    width: 1,
+    backgroundColor: colors.border,
+    marginVertical: spacing.xs,
+  },
+
+  // Section label
+  sectionLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.textTertiary,
+    letterSpacing: 0.8,
     marginBottom: spacing.md,
-    borderLeftWidth: 3,
+    paddingHorizontal: spacing.lg,
+  },
+
+  // Person cards
+  personCard: {
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+    backgroundColor: colors.background,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  personCardInner: {
+    padding: spacing.md,
   },
   personHeader: {
     flexDirection: 'row',
@@ -283,96 +374,139 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  personDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+  personAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  personAvatarText: {
+    fontSize: fontSize.md,
+    fontWeight: '700',
+    color: colors.textSecondary,
   },
   personName: {
-    fontSize: fontSize.lg,
+    fontSize: fontSize.md,
     fontWeight: '600',
     color: colors.textPrimary,
+  },
+  youLabel: {
+    fontSize: fontSize.xs,
+    color: colors.textTertiary,
+    fontWeight: '500',
+    marginTop: 1,
   },
   personTotal: {
     fontSize: fontSize.xl,
     fontWeight: '700',
+    letterSpacing: -0.5,
+    color: colors.textPrimary,
   },
+
+  // Items
   itemsList: {
     marginBottom: spacing.md,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
   itemRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.xs,
+    alignItems: 'center',
+    paddingVertical: 3,
+    gap: spacing.xs,
+  },
+  itemDot: {
+    fontSize: fontSize.md,
+    color: colors.textTertiary,
+    width: 10,
   },
   itemName: {
     fontSize: fontSize.sm,
     color: colors.textSecondary,
     flex: 1,
-    marginRight: spacing.md,
   },
   itemShare: {
     fontSize: fontSize.sm,
     color: colors.textSecondary,
     fontWeight: '500',
   },
+
+  // Breakdown
   breakdownRow: {
     flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: spacing.sm,
     marginBottom: spacing.md,
+    paddingTop: spacing.sm,
   },
   breakdownItem: {
     flex: 1,
     alignItems: 'center',
+    gap: 2,
+  },
+  breakdownDivider: {
+    width: 1,
+    backgroundColor: colors.border,
+    marginVertical: 2,
   },
   breakdownLabel: {
     fontSize: fontSize.xs,
     color: colors.textTertiary,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 2,
+    letterSpacing: 0.4,
   },
   breakdownValue: {
     fontSize: fontSize.sm,
     color: colors.textSecondary,
     fontWeight: '500',
   },
+
+  // WS Button
   wsButton: {
-    backgroundColor: colors.successDim,
+    backgroundColor: '#F0FAF5',
     borderRadius: borderRadius.md,
     paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.success,
+    borderColor: 'rgba(45,198,114,0.25)',
   },
   wsButtonText: {
     color: colors.success,
     fontSize: fontSize.sm,
     fontWeight: '700',
   },
+
+  // Self badge
   selfBadge: {
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: borderRadius.md,
-    paddingVertical: spacing.sm + 2,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.sm + 2,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
   },
   selfBadgeText: {
-    color: colors.textTertiary,
+    color: colors.accent,
     fontSize: fontSize.sm,
     fontWeight: '600',
   },
+
+  // Start over
   startOverBtn: {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
     paddingVertical: spacing.md,
     alignItems: 'center',
-    marginTop: spacing.md,
   },
   startOverText: {
-    color: colors.textSecondary,
-    fontSize: fontSize.md,
-    fontWeight: '600',
+    color: colors.textTertiary,
+    fontSize: fontSize.sm,
+    fontWeight: '500',
   },
 });

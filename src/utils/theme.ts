@@ -1,39 +1,39 @@
 export const colors = {
-  background: '#000000',
-  surface: '#1C1C1E',
-  surfaceElevated: '#2C2C2E',
-  surfaceHighlight: '#3A3A3C',
-  border: '#2C2C2E',
-  borderLight: '#3A3A3C',
+  background: '#FFFFFF',
+  surface: '#F2F2F7',
+  surfaceElevated: '#E5E5EA',
+  surfaceHighlight: '#D1D1D6',
+  border: '#E5E5EA',
+  borderLight: '#F2F2F7',
 
-  textPrimary: '#FFFFFF',
-  textSecondary: '#8E8E93',
-  textTertiary: '#636366',
+  textPrimary: '#1C1C1E',
+  textSecondary: '#636366',
+  textTertiary: '#AEAEB2',
 
   accent: '#2DC672',
-  accentDim: 'rgba(45, 198, 114, 0.15)',
+  accentDim: 'rgba(45, 198, 114, 0.12)',
 
   success: '#2DC672',
-  successDim: 'rgba(45, 198, 114, 0.12)',
+  successDim: 'rgba(45, 198, 114, 0.10)',
 
-  error: '#FF453A',
-  errorDim: 'rgba(255, 69, 58, 0.15)',
+  error: '#FF3B30',
+  errorDim: 'rgba(255, 59, 48, 0.10)',
 
   wsGreen: '#2DC672',
-  wsDark: '#000000',
+  wsDark: '#1C1C1E',
 };
 
 export const personColors = [
   '#2DC672',
+  '#007AFF',
+  '#FF9500',
+  '#FF3B30',
+  '#AF52DE',
+  '#FF2D55',
   '#5AC8FA',
-  '#FF9F0A',
-  '#FF453A',
-  '#BF5AF2',
-  '#FF6482',
-  '#64D2FF',
-  '#FFD60A',
+  '#FFCC00',
   '#AC8E68',
-  '#30D158',
+  '#34C759',
 ];
 
 export const spacing = {

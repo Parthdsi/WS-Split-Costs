@@ -27,9 +27,9 @@ export type RootStackParamList = {
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-const darkTheme = {
+const wsTheme = {
   ...DefaultTheme,
-  dark: true,
+  dark: false,
   colors: {
     ...DefaultTheme.colors,
     primary: colors.accent,
@@ -43,16 +43,17 @@ const darkTheme = {
 
 export default function Navigation() {
   return (
-    <NavigationContainer theme={darkTheme}>
+    <NavigationContainer theme={wsTheme}>
       <Stack.Navigator
         screenOptions={{
           headerStyle: {
             backgroundColor: colors.background,
           },
-          headerTintColor: colors.textPrimary,
+          headerTintColor: colors.accent,
           headerTitleStyle: {
             fontWeight: '600',
             fontSize: fontSize.md,
+            color: colors.textPrimary,
           },
           headerShadowVisible: false,
           contentStyle: {

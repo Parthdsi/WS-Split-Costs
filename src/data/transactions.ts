@@ -3,11 +3,11 @@ import { Transaction } from '../types/receipt';
 export const transactions: Transaction[] = [
   {
     id: 'txn-1',
-    merchant: 'Pai Northern Thai Kitchen',
-    amount: 86.42,
+    merchant: 'Boston Pizza Waterloo',
+    amount: 72.60,
     date: '2026-02-23',
     category: 'Restaurants',
-    icon: '🍜',
+    icon: '🍕',
   },
   {
     id: 'txn-2',
