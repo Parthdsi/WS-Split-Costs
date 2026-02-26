@@ -67,6 +67,7 @@ export default function TransactionDetailScreen({ navigation, route }: Props) {
         ocrText,
         transactionAmount: transaction.amount,
         merchantName: transaction.merchant,
+        sessionId: `${transaction.id}-${Date.now()}`,
       });
     } catch (error: any) {
       console.error('OCR error:', error);

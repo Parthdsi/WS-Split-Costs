@@ -18,10 +18,12 @@ export type RootStackParamList = {
     ocrText: string;
     transactionAmount: number;
     merchantName: string;
+    sessionId: string;
   };
   Summary: {
     receipt: ParsedReceipt;
     people: Person[];
+    sessionId: string;
   };
 };
 

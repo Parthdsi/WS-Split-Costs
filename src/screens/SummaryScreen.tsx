@@ -27,7 +27,7 @@ type Props = {
 const HISTORY_KEY = 'split_history';
 
 export default function SummaryScreen({ navigation, route }: Props) {
-  const { receipt, people } = route.params;
+  const { receipt, people, sessionId } = route.params;
   const [tip, setTip] = useState(receipt.tip);
   const [editingTip, setEditingTip] = useState(false);
   const [tipInput, setTipInput] = useState(String(receipt.tip));
@@ -40,7 +40,7 @@ export default function SummaryScreen({ navigation, route }: Props) {
   const grandTotal = splits.reduce((sum, s) => sum + s.total, 0);
   const activeSplits = splits.filter((s) => s.total > 0);
 
-  const selfWords = ['me', 'myself', 'i', 'mine', 'my', 'self'];
+  const selfWords = ['me', 'myself', 'i', 'mine', 'my', 'self', 'user', 'the user', 'i (user)'];
   const isSelf = (name: string) =>
     selfWords.includes(name.toLowerCase().trim());
 
@@ -53,15 +53,21 @@ export default function SummaryScreen({ navigation, route }: Props) {
       const raw = await AsyncStorage.getItem(HISTORY_KEY);
       const history = raw ? JSON.parse(raw) : [];
       const entry = {
-        id: `split-${Date.now()}`,
+        id: sessionId,
         date: new Date().toISOString(),
         restaurantName: receipt.restaurantName,
         total: receipt.total,
         people: people.map((p) => p.name),
         splits: splits.map((s) => ({ name: s.person.name, total: s.total })),
       };
-      history.unshift(entry);
-      if (history.length > 20) history.pop();
+      // Replace existing entry with same sessionId, or prepend new one
+      const existingIndex = history.findIndex((h: any) => h.id === sessionId);
+      if (existingIndex >= 0) {
+        history[existingIndex] = entry;
+      } else {
+        history.unshift(entry);
+        if (history.length > 20) history.pop();
+      }
       await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(history));
     } catch (e) {
       console.error('Failed to save history:', e);
@@ -95,14 +101,11 @@ export default function SummaryScreen({ navigation, route }: Props) {
             <View style={styles.personNameRow}>
               <View style={styles.personAvatar}>
                 <Text style={styles.personAvatarText}>
-                  {summary.person.name.charAt(0).toUpperCase()}
+                  {self ? 'Y' : summary.person.name.charAt(0).toUpperCase()}
                 </Text>
               </View>
               <View>
-                <Text style={styles.personName}>{summary.person.name}</Text>
-                {self && (
-                  <Text style={styles.youLabel}>You</Text>
-                )}
+                <Text style={styles.personName}>{self ? 'You' : summary.person.name}</Text>
               </View>
             </View>
             <Text style={styles.personTotal}>
@@ -143,7 +146,7 @@ export default function SummaryScreen({ navigation, route }: Props) {
           {self ? (
             <View style={styles.selfBadge}>
               <Ionicons name="checkmark-circle" size={15} color={colors.accent} />
-              <Text style={styles.selfBadgeText}>Your share</Text>
+              <Text style={styles.selfBadgeText}>Your split</Text>
             </View>
           ) : (
             <TouchableOpacity

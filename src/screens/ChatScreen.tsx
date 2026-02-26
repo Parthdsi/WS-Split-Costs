@@ -26,7 +26,7 @@ type Props = {
 };
 
 export default function ChatScreen({ navigation, route }: Props) {
-  const { ocrText, transactionAmount, merchantName } = route.params;
+  const { ocrText, transactionAmount, merchantName, sessionId } = route.params;
 
   const initialMessage: ChatMessage = {
     id: 'init',
@@ -81,6 +81,7 @@ export default function ChatScreen({ navigation, route }: Props) {
           navigation.navigate('Summary', {
             receipt: result.assignment!.receipt,
             people: result.assignment!.people,
+            sessionId,
           });
         }, 800);
       } else {
@@ -164,6 +165,7 @@ export default function ChatScreen({ navigation, route }: Props) {
           onPress={() => navigation.navigate('Summary', {
             receipt: lastAssignment.receipt,
             people: lastAssignment.people,
+            sessionId,
           })}
         >
           <Text style={styles.viewSplitText}>View Split →</Text>

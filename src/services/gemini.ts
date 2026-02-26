@@ -39,7 +39,8 @@ INSTRUCTIONS:
 
 6. If you do NOT yet have enough info, respond in plain conversational text (NOT JSON). Be concise and friendly.
 7. If the user says something like "everything else goes to X" or "split the rest equally", handle it intelligently.
-8. Keep your responses short — 1-2 sentences max for questions.`;
+8. Keep your responses short — 1-2 sentences max for questions.
+9. IMPORTANT: If the user refers to themselves as "I", "me", "myself", or similar, use exactly "me" as the key in the assignments object. Never substitute it with "User" or any other word.`;
 }
 
 export interface ChatResult {
@@ -92,34 +93,35 @@ export async function chat(
 
   const text = response.text?.trim() ?? '';
 
-  const jsonMatch = text.match(/```json\s*([\s\S]*?)```/) ?? text.match(/^\s*(\{[\s\S]*"ready"\s*:\s*true[\s\S]*\})\s*$/);
+  // Try all common formats Gemini might return JSON in
+  const candidates: string[] = [];
 
-  if (jsonMatch) {
+  // 1. ```json ... ``` fenced block
+  const fenced = text.match(/```json\s*([\s\S]*?)```/);
+  if (fenced) candidates.push(fenced[1].trim());
+
+  // 2. ``` ... ``` fenced block without language tag
+  const fencedPlain = text.match(/```\s*([\s\S]*?)```/);
+  if (fencedPlain) candidates.push(fencedPlain[1].trim());
+
+  // 3. Any {...} block containing "ready" anywhere in the response
+  const bare = text.match(/(\{[\s\S]*"ready"[\s\S]*\})/);
+  if (bare) candidates.push(bare[1].trim());
+
+  // 4. Full text as-is
+  candidates.push(text);
+
+  for (const candidate of candidates) {
     try {
-      const parsed = JSON.parse(jsonMatch[1] ?? jsonMatch[0]);
+      const parsed = JSON.parse(candidate);
       if (parsed.ready && parsed.assignments && parsed.receipt) {
         return {
-          message: text,
+          message: "Got it! I've assigned everything. Here's the split.",
           assignment: buildAssignment(parsed),
         };
       }
     } catch {
-      // Not valid JSON — treat as conversational
-    }
-  }
-
-  // Also try parsing the entire response as JSON directly
-  if (text.startsWith('{') && text.includes('"ready"')) {
-    try {
-      const parsed = JSON.parse(text);
-      if (parsed.ready && parsed.assignments && parsed.receipt) {
-        return {
-          message: text,
-          assignment: buildAssignment(parsed),
-        };
-      }
-    } catch {
-      // Not valid JSON
+      // try next
     }
   }
 
@@ -143,7 +145,7 @@ function buildAssignment(parsed: any): { receipt: ParsedReceipt; people: Person[
   const items: LineItem[] = parsed.receipt.items.map((item: any, index: number) => {
     const assignedTo: string[] = [];
     for (const [personName, itemNames] of Object.entries(assignmentMap)) {
-      const person = people.find((p) => p.name === personName);
+      const person = people.find((p) => p.name.toLowerCase() === personName.toLowerCase());
       if (person && (itemNames as string[]).some((n) =>
         n.toLowerCase().includes(item.name.toLowerCase()) ||
         item.name.toLowerCase().includes(n.toLowerCase())
